@@ -1,0 +1,24 @@
+# Environment
+.env
+
+# Storage & logs
+storage/*.db
+storage/*.log
+storage/logs/
+
+# Composer
+vendor/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# PHP
+*.cache

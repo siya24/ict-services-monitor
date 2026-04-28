@@ -1,0 +1,17 @@
+{
+    "name": "siya24/ict-services-monitor",
+    "description": "Organizational ICT Services Monitoring Dashboard",
+    "type": "project",
+    "require": {
+        "php": ">=8.1"
+    },
+    "require-dev": {},
+    "autoload": {
+        "psr-4": {
+            "ICTMonitor\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}

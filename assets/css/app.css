@@ -1,0 +1,114 @@
+/* ============================================================
+   ICT Services Monitor — Custom Styles
+   ============================================================ */
+
+:root {
+  --sidebar-width: 240px;
+  --color-up:      #198754;
+  --color-down:    #dc3545;
+  --color-warning: #ffc107;
+  --color-unknown: #6c757d;
+}
+
+/* ── Sidebar ──────────────────────────────────────────────── */
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar .nav-link {
+  border-radius: 6px;
+  font-size: .875rem;
+  padding: .45rem .75rem;
+}
+
+.sidebar .nav-link:hover {
+  background: rgba(255,255,255,.07);
+}
+
+.sidebar .nav-link.active {
+  background: #0d6efd;
+}
+
+/* ── Cards ────────────────────────────────────────────────── */
+.card {
+  border-radius: 10px;
+}
+
+/* ── Status Badges ────────────────────────────────────────── */
+.status-badge {
+  font-size: .75rem;
+  font-weight: 600;
+  padding: .25em .6em;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.status-up      { background: rgba(25,135,84,.2);  color: #2ecc71; border: 1px solid #198754; }
+.status-down    { background: rgba(220,53,69,.2);  color: #ff6b6b; border: 1px solid #dc3545; }
+.status-warning { background: rgba(255,193,7,.2);  color: #ffc107; border: 1px solid #ffc107; }
+.status-unknown { background: rgba(108,117,125,.2); color: #adb5bd; border: 1px solid #6c757d; }
+
+/* ── Tables ───────────────────────────────────────────────── */
+.table-dark th {
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #adb5bd;
+  font-weight: 600;
+}
+
+.table > :not(caption) > * > * {
+  vertical-align: middle;
+}
+
+/* ── Pulsing dot ──────────────────────────────────────────── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: .3; }
+}
+
+.pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.pulse-dot.up      { background: var(--color-up); }
+.pulse-dot.down    { background: var(--color-down); }
+.pulse-dot.warning { background: var(--color-warning); }
+.pulse-dot.unknown { background: var(--color-unknown); }
+
+/* ── DataTables dark override ─────────────────────────────── */
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+  background: #1a1e2b;
+  border: 1px solid #444;
+  color: #fff;
+  border-radius: 6px;
+  padding: .25rem .5rem;
+}
+
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+  color: #adb5bd !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+  background: #0d6efd !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 4px;
+}
+
+/* ── Scrollbar ────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
