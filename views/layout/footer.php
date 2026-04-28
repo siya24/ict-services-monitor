@@ -5,12 +5,12 @@
 <!-- Add Monitor Modal -->
 <div class="modal fade" id="addMonitorModal" tabindex="-1" aria-labelledby="addMonitorModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
-    <div class="modal-content bg-dark">
-      <div class="modal-header border-secondary">
+    <div class="modal-content">
+      <div class="modal-header">
         <h5 class="modal-title" id="addMonitorModalLabel">
-          <i class="bi bi-plus-circle me-2 text-primary"></i>Add Monitor
+          <i class="bi bi-plus-circle me-2"></i>Add Monitor
         </h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <form id="add-monitor-form">
@@ -57,7 +57,7 @@
           </div>
         </form>
       </div>
-      <div class="modal-footer border-secondary">
+      <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-primary" id="save-monitor-btn">
           <i class="bi bi-save me-1"></i>Save Monitor

@@ -2,74 +2,168 @@
    ICT Services Monitor — Custom Styles
    ============================================================ */
 
+/* ============================================================
+   ICT Services Monitor — Legal Aid Brand Theme
+   Brand: Burgundy #9d2722 | Blue #008AC4 | Gray #98A2B3
+   ============================================================ */
+
 :root {
-  --sidebar-width: 240px;
-  --color-up:      #198754;
-  --color-down:    #dc3545;
-  --color-warning: #ffc107;
-  --color-unknown: #6c757d;
+  --la-burgundy:    #9d2722;
+  --la-burgundy-dk: #7d1f18;
+  --la-blue:        #008AC4;
+  --la-blue-dk:     #0069a1;
+  --la-gray:        #98A2B3;
+  --la-light:       #f3f1ea;
+  --la-white:       #ffffff;
+  --sidebar-width:  240px;
+  --color-up:       #198754;
+  --color-down:     #dc3545;
+  --color-warning:  #e08c00;
+  --color-unknown:  #6c757d;
+}
+
+/* ── Base ─────────────────────────────────────────────────── */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--la-light);
+  color: #202020;
 }
 
 /* ── Sidebar ──────────────────────────────────────────────── */
 .sidebar {
+  background: var(--la-burgundy) !important;
   position: sticky;
   top: 0;
   height: 100vh;
   overflow-y: auto;
   scrollbar-width: thin;
+  border-right: none !important;
+}
+
+.sidebar .brand-text {
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: .02em;
 }
 
 .sidebar .nav-link {
   border-radius: 6px;
   font-size: .875rem;
   padding: .45rem .75rem;
+  color: rgba(255,255,255,.85) !important;
+  transition: background .15s ease;
 }
 
 .sidebar .nav-link:hover {
-  background: rgba(255,255,255,.07);
+  background: rgba(255,255,255,.15);
+  color: #fff !important;
 }
 
 .sidebar .nav-link.active {
-  background: #0d6efd;
+  background: var(--la-burgundy-dk);
+  color: #fff !important;
+  font-weight: 600;
+  border-left: 3px solid #fff;
+}
+
+.sidebar hr {
+  border-color: rgba(255,255,255,.2) !important;
+}
+
+/* ── Top Bar ──────────────────────────────────────────────── */
+header.topbar {
+  background: #fff;
+  border-bottom: 3px solid var(--la-burgundy);
+}
+
+header.topbar .page-title {
+  color: var(--la-burgundy);
+  font-weight: 700;
 }
 
 /* ── Cards ────────────────────────────────────────────────── */
 .card {
+  background: #fff !important;
+  border: 1px solid #e0e0e0 !important;
   border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.07);
+}
+
+.card-header {
+  background: var(--la-burgundy) !important;
+  color: #fff !important;
+  border-bottom: none !important;
+  font-weight: 600;
+}
+
+.card-header i { color: rgba(255,255,255,.85); }
+
+/* Summary stat cards */
+.stat-card .card-body { padding: 1rem 1.25rem; }
+.stat-card .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--la-burgundy); }
+.stat-card .stat-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+.stat-card .stat-icon  { font-size: 2rem; opacity: .15; }
+
+/* ── Buttons ──────────────────────────────────────────────── */
+.btn-primary {
+  background-color: var(--la-burgundy) !important;
+  border-color: var(--la-burgundy) !important;
+  color: #fff !important;
+}
+.btn-primary:hover, .btn-primary:focus {
+  background-color: var(--la-burgundy-dk) !important;
+  border-color: var(--la-burgundy-dk) !important;
+}
+
+.btn-info, .btn-outline-info {
+  --bs-btn-color: var(--la-blue);
+  --bs-btn-border-color: var(--la-blue);
+  --bs-btn-hover-bg: var(--la-blue);
+  --bs-btn-hover-border-color: var(--la-blue);
+}
+
+.btn-xs {
+  padding: .15rem .4rem;
+  font-size: .75rem;
+  border-radius: 4px;
 }
 
 /* ── Status Badges ────────────────────────────────────────── */
 .status-badge {
-  font-size: .75rem;
-  font-weight: 600;
-  padding: .25em .6em;
+  font-size: .72rem;
+  font-weight: 700;
+  padding: .25em .65em;
   border-radius: 20px;
   text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: .05em;
 }
 
-.status-up      { background: rgba(25,135,84,.2);  color: #2ecc71; border: 1px solid #198754; }
-.status-down    { background: rgba(220,53,69,.2);  color: #ff6b6b; border: 1px solid #dc3545; }
-.status-warning { background: rgba(255,193,7,.2);  color: #ffc107; border: 1px solid #ffc107; }
-.status-unknown { background: rgba(108,117,125,.2); color: #adb5bd; border: 1px solid #6c757d; }
+.status-up      { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+.status-down    { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.status-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.status-unknown { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
 
 /* ── Tables ───────────────────────────────────────────────── */
-.table-dark th {
+.table > :not(caption) > * > * { vertical-align: middle; }
+
+.table thead th {
+  background: var(--la-burgundy);
+  color: #fff;
   font-size: .75rem;
   text-transform: uppercase;
   letter-spacing: .05em;
-  color: #adb5bd;
   font-weight: 600;
+  border: none;
 }
 
-.table > :not(caption) > * > * {
-  vertical-align: middle;
-}
+.table tbody tr:hover { background: #fef5f5; }
+
+.table td, .table th { border-color: #e5e7eb; }
 
 /* ── Pulsing dot ──────────────────────────────────────────── */
 @keyframes pulse {
   0%, 100% { opacity: 1; }
-  50%       { opacity: .3; }
+  50%       { opacity: .35; }
 }
 
 .pulse-dot {
@@ -78,6 +172,7 @@
   height: 8px;
   border-radius: 50%;
   animation: pulse 2s ease-in-out infinite;
+  margin-right: 4px;
 }
 
 .pulse-dot.up      { background: var(--color-up); }
@@ -85,30 +180,71 @@
 .pulse-dot.warning { background: var(--color-warning); }
 .pulse-dot.unknown { background: var(--color-unknown); }
 
-/* ── DataTables dark override ─────────────────────────────── */
+/* ── Form controls ────────────────────────────────────────── */
+.form-control:focus, .form-select:focus {
+  border-color: var(--la-blue);
+  box-shadow: 0 0 0 3px rgba(0,138,196,.15);
+}
+
+.form-check-input:checked {
+  background-color: var(--la-burgundy);
+  border-color: var(--la-burgundy);
+}
+
+/* ── Modal ────────────────────────────────────────────────── */
+.modal-content { background: #fff; color: #202020; }
+.modal-header  { background: var(--la-burgundy); color: #fff; }
+.modal-header .btn-close { filter: invert(1); }
+.modal-footer  { border-top: 1px solid #e0e0e0; }
+
+/* ── Alerts Page ──────────────────────────────────────────── */
+.alert-badge-pill {
+  background: var(--la-burgundy);
+  color: #fff;
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+/* ── DataTables ───────────────────────────────────────────── */
 .dataTables_wrapper .dataTables_filter input,
 .dataTables_wrapper .dataTables_length select {
-  background: #1a1e2b;
-  border: 1px solid #444;
-  color: #fff;
+  background: #fff;
+  border: 1px solid #ddd;
+  color: #202020;
   border-radius: 6px;
   padding: .25rem .5rem;
 }
 
-.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_info { color: #555; }
+
 .dataTables_wrapper .dataTables_paginate .paginate_button {
-  color: #adb5bd !important;
+  color: #555 !important;
 }
 
 .dataTables_wrapper .dataTables_paginate .paginate_button.current,
 .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-  background: #0d6efd !important;
+  background: var(--la-burgundy) !important;
   color: #fff !important;
   border: none !important;
   border-radius: 4px;
 }
 
+/* ── Login page ───────────────────────────────────────────── */
+.login-wrap { background: var(--la-light); }
+
+.login-card {
+  max-width: 400px;
+  border-top: 4px solid var(--la-burgundy) !important;
+}
+
+.login-logo { border-bottom: 3px solid var(--la-burgundy); }
+
+/* ── Toast ────────────────────────────────────────────────── */
+.toast { border-radius: 8px; }
+
 /* ── Scrollbar ────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+::-webkit-scrollbar-track { background: #f3f1ea; }
+::-webkit-scrollbar-thumb { background: var(--la-gray); border-radius: 3px; }

@@ -1,21 +1,13 @@
 <?php
 /**
  * API Router — dispatches JSON API requests.
- * Usage:  /api/?action=status
- *         /api/?action=monitors
- *         /api/?action=run_check&id=1
- *         /api/?action=acknowledge&id=1
- *         /api/?action=add_monitor    (POST)
- *         /api/?action=delete_monitor (POST)
  */
 
-header('Content-Type: application/json');
-header('X-Content-Type-Options: nosniff');
-
 define('BASE_PATH', dirname(__DIR__));
-[$config, $db, $logger] = require BASE_PATH . '/bootstrap.php';
 
 use ICTMonitor\Core\Database;
+use ICTMonitor\Core\LdapAuthService;
+use ICTMonitor\Core\Security;
 use ICTMonitor\Monitors\NetworkMonitor;
 use ICTMonitor\Monitors\ServerMonitor;
 use ICTMonitor\Monitors\DatabaseMonitor;
@@ -23,16 +15,30 @@ use ICTMonitor\Monitors\AntivirusMonitor;
 use ICTMonitor\Monitors\VPNMonitor;
 use ICTMonitor\Monitors\DeviceMonitor;
 
+// ── Bootstrap ─────────────────────────────────────────────────────────────
+Security::configureSession();
 session_start();
+Security::sendHeaders();
+header('Content-Type: application/json');
+
+[$config, $db, $logger] = require BASE_PATH . '/bootstrap.php';
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 
-// --- Simple session auth guard ---
+// ── Auth guard ────────────────────────────────────────────────────────────
 $publicActions = ['login', 'logout'];
 if (!in_array($action, $publicActions, true) && empty($_SESSION['authenticated'])) {
     http_response_code(401);
     echo json_encode(['error' => 'Unauthenticated']);
+    exit;
+}
+
+// ── CSRF guard on state-changing requests ─────────────────────────────────
+$csrfExempt = ['login', 'logout', 'status', 'monitors', 'alerts', 'history', 'run_check', 'run_all'];
+if ($method === 'POST' && !in_array($action, $csrfExempt, true) && !Security::validateCsrf()) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Invalid or missing CSRF token']);
     exit;
 }
 
@@ -48,7 +54,7 @@ try {
         'update_monitor' => actionUpdateMonitor($db),
         'delete_monitor' => actionDeleteMonitor($db),
         'history'        => actionHistory($db),
-        'login'          => actionLogin($config),
+        'login'          => actionLogin($config, $db, $logger),
         'logout'         => actionLogout(),
         default          => throw new \InvalidArgumentException("Unknown action: {$action}"),
     };
@@ -240,23 +246,125 @@ function actionHistory(Database $db): array
     );
 }
 
-function actionLogin(array $config): array
+function actionLogin(array $config, Database $db, \ICTMonitor\Core\Logger $logger): array
 {
     $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-    $pass = $data['password'] ?? '';
 
-    if (hash_equals($config['admin_password'], $pass)) {
-        $_SESSION['authenticated'] = true;
-        return ['success' => true];
+    $identifier = trim((string)($data['username'] ?? $data['email'] ?? ''));
+    $password   = (string)($data['password'] ?? '');
+
+    if ($identifier === '' || $password === '') {
+        http_response_code(400);
+        return ['success' => false, 'error' => 'Username and password are required'];
     }
 
-    http_response_code(401);
-    return ['success' => false, 'error' => 'Invalid password'];
+    // Rate limiting — throttle by client IP
+    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    $ip = trim(explode(',', $ip)[0]); // Take first IP if behind proxy
+
+    if (Security::isLoginThrottled($db, $ip)) {
+        $remaining = Security::lockoutSecondsRemaining($db, $ip);
+        $logger->warning('Login throttled', ['ip' => $ip, 'user' => $identifier]);
+        http_response_code(429);
+        return [
+            'success' => false,
+            'error'   => "Too many failed attempts. Try again in {$remaining} seconds.",
+        ];
+    }
+
+    $mode = strtolower(trim($config['auth_mode'] ?? 'hybrid'));
+    $authenticated = false;
+    $profile       = null;
+
+    // ── LDAP authentication ────────────────────────────────────────────────
+    if (in_array($mode, ['ldap', 'hybrid'], true)) {
+        $ldap    = new LdapAuthService($config);
+        $profile = $ldap->authenticate($identifier, $password);
+
+        if ($profile !== null) {
+            // Group / OU authorisation check
+            $allowedGroups = array_filter(array_map('trim', explode(',', $config['ldap_allowed_groups'] ?? '')));
+            $allowedOus    = array_filter(array_map('trim', explode('|', $config['ldap_allowed_ous']   ?? '')));
+
+            if (!empty($allowedGroups) || !empty($allowedOus)) {
+                $userGroups = $profile['groups'] ?? [];
+                $userDn     = strtolower($profile['distinguished_name'] ?? '');
+                $allowed    = false;
+
+                foreach ($allowedGroups as $group) {
+                    if (str_contains($group, 'DC=') || str_contains($group, 'dc=')) {
+                        // Full DN comparison
+                        foreach ($userGroups as $ug) {
+                            if (strcasecmp($ug, $group) === 0) { $allowed = true; break 2; }
+                        }
+                    } else {
+                        // CN-only match
+                        foreach ($userGroups as $ug) {
+                            if (preg_match('/^CN=' . preg_quote($group, '/') . ',/i', $ug)) {
+                                $allowed = true; break 2;
+                            }
+                        }
+                    }
+                }
+
+                if (!$allowed) {
+                    foreach ($allowedOus as $ou) {
+                        if (str_contains($userDn, strtolower($ou))) { $allowed = true; break; }
+                    }
+                }
+
+                if (!$allowed) {
+                    Security::recordLoginAttempt($db, $ip, false);
+                    $logger->warning('LDAP user not in allowed group/OU', ['user' => $identifier, 'ip' => $ip]);
+                    http_response_code(403);
+                    return ['success' => false, 'error' => 'Access denied — account not in an authorised group'];
+                }
+            }
+
+            $authenticated = true;
+        }
+    }
+
+    // ── Local admin password fallback ──────────────────────────────────────
+    if (!$authenticated && in_array($mode, ['local', 'hybrid'], true)) {
+        if (hash_equals($config['admin_password'], $password) && $identifier === 'admin') {
+            $authenticated = true;
+            $profile = ['name' => 'Administrator', 'username' => 'admin', 'email' => ''];
+        }
+    }
+
+    if (!$authenticated) {
+        Security::recordLoginAttempt($db, $ip, false);
+        $logger->warning('Failed login attempt', ['user' => $identifier, 'ip' => $ip]);
+        http_response_code(401);
+        return ['success' => false, 'error' => 'Invalid credentials'];
+    }
+
+    Security::recordLoginAttempt($db, $ip, true);
+
+    // Regenerate session to prevent session fixation
+    session_regenerate_id(true);
+    Security::rotateCsrf();
+
+    $_SESSION['authenticated'] = true;
+    $_SESSION['user_name']     = $profile['name']     ?? $identifier;
+    $_SESSION['user_email']    = $profile['email']    ?? '';
+    $_SESSION['user_username'] = $profile['username'] ?? $identifier;
+    $_SESSION['login_at']      = time();
+
+    $logger->info('Successful login', ['user' => $identifier, 'ip' => $ip]);
+
+    return [
+        'success'    => true,
+        'csrf_token' => $_SESSION['csrf_token'] ?? '',
+        'user'       => ['name' => $_SESSION['user_name'], 'username' => $_SESSION['user_username']],
+    ];
 }
 
 function actionLogout(): array
 {
     session_destroy();
+    session_unset();
     return ['success' => true];
 }
 

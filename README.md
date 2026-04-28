@@ -63,6 +63,24 @@ SESSION_SECRET="a-random-secret-string"
 APP_TIMEZONE="Africa/Johannesburg"
 ```
 
+For LDAP / Active Directory authentication add:
+
+```ini
+# Auth mode: local | ldap | hybrid
+AUTH_MODE="hybrid"
+
+LDAP_HOST="dc01.corp.example.com"
+LDAP_PORT="389"
+LDAP_BASE_DN="DC=corp,DC=example,DC=com"
+LDAP_DOMAIN="corp.example.com"
+# Service account for pre-search bind (recommended)
+LDAP_SERVICE_USER="svc_ict_monitor@corp.example.com"
+LDAP_SERVICE_PASSWORD="SvcAccountPassword"
+LDAP_USE_TLS="false"
+# Restrict access to a specific AD group (leave empty = any AD user)
+LDAP_ALLOWED_GROUPS="ICT Monitoring Users"
+```
+
 ### 3. Run setup
 
 ```bash
@@ -78,10 +96,10 @@ This creates the SQLite database and seeds demo monitors.
 ### 4. Start the development server
 
 ```bash
-php -S localhost:8080
+php -S localhost:8081
 ```
 
-Then open [http://localhost:8080](http://localhost:8080).
+Then open [http://localhost:8081](http://localhost:8081).
 
 ---
 

@@ -114,6 +114,15 @@ class Database
                 key   TEXT PRIMARY KEY,
                 value TEXT DEFAULT ''
             );
+
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                ip           TEXT    NOT NULL,
+                success      INTEGER NOT NULL DEFAULT 0,
+                attempted_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_login_ip ON login_attempts(ip, attempted_at DESC);
         ");
     }
 }

@@ -43,6 +43,28 @@ return [
         'from'      => env('SMTP_FROM', 'ict-monitor@localhost'),
         'from_name' => env('SMTP_FROM_NAME', 'ICT Monitor'),
     ],
-    'admin_password'  => env('ADMIN_PASSWORD', 'changeme123'),
-    'session_secret'  => env('SESSION_SECRET', 'default-secret-please-change'),
+
+    // ── Authentication ────────────────────────────────────────────────────────
+    // Options: "local" | "ldap" | "hybrid"
+    //   local  — admin password only (ADMIN_PASSWORD in .env)
+    //   ldap   — Active Directory / LDAP only
+    //   hybrid — try LDAP first, fall back to local admin password
+    'auth_mode'      => env('AUTH_MODE', 'hybrid'),
+    'admin_password' => env('ADMIN_PASSWORD', 'changeme123'),
+    'session_secret' => env('SESSION_SECRET', 'default-secret-please-change'),
+
+    // ── LDAP / Active Directory ───────────────────────────────────────────────
+    'ldap_host'             => env('LDAP_HOST',             ''),
+    'ldap_port'             => (int) env('LDAP_PORT',       389),
+    'ldap_base_dn'          => env('LDAP_BASE_DN',          ''),
+    'ldap_domain'           => env('LDAP_DOMAIN',           ''),
+    'ldap_bind_pattern'     => env('LDAP_BIND_PATTERN',     '%s'),
+    'ldap_service_user'     => env('LDAP_SERVICE_USER',     ''),
+    'ldap_service_password' => env('LDAP_SERVICE_PASSWORD', ''),
+    'ldap_use_tls'          => filter_var(env('LDAP_USE_TLS', 'false'), FILTER_VALIDATE_BOOLEAN),
+    // Comma-separated AD group CNs or full DNs allowed to access this tool
+    // Leave empty to allow any authenticated LDAP user
+    'ldap_allowed_groups'   => env('LDAP_ALLOWED_GROUPS', ''),
+    // Pipe-separated OU substrings matched against distinguishedName
+    'ldap_allowed_ous'      => env('LDAP_ALLOWED_OUS', ''),
 ];
