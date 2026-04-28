@@ -99,10 +99,25 @@ header.topbar .page-title {
 .card-header i { color: rgba(255,255,255,.85); }
 
 /* Summary stat cards */
-.stat-card .card-body { padding: 1rem 1.25rem; }
-.stat-card .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--la-burgundy); }
-.stat-card .stat-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: #666; }
-.stat-card .stat-icon  { font-size: 2rem; opacity: .15; }
+.stat-card .card-body { padding: 1.1rem 1.25rem; }
+.stat-card .stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--la-burgundy);
+  line-height: 1;
+}
+.stat-card .stat-label {
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #888;
+  margin-top: .15rem;
+}
+.stat-card .stat-icon {
+  font-size: 2.2rem;
+  opacity: .2;
+  flex-shrink: 0;
+}
 
 /* ── Buttons ──────────────────────────────────────────────── */
 .btn-primary {
@@ -248,3 +263,61 @@ header.topbar .page-title {
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: #f3f1ea; }
 ::-webkit-scrollbar-thumb { background: var(--la-gray); border-radius: 3px; }
+
+/* ── Loading / skeleton ───────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
+}
+
+/* ── Action buttons in table ─────────────────────────────── */
+.btn-xs.btn-outline-info {
+  --bs-btn-color: var(--la-blue);
+  --bs-btn-border-color: var(--la-blue);
+  --bs-btn-hover-bg: var(--la-blue);
+  --bs-btn-hover-border-color: var(--la-blue);
+  --bs-btn-hover-color: #fff;
+}
+
+/* ── Accessibility: visible focus rings ──────────────────── */
+:focus-visible {
+  outline: 3px solid var(--la-blue);
+  outline-offset: 2px;
+}
+
+/* ── Modal delete confirmation ────────────────────────────── */
+#deleteConfirmModal .modal-header {
+  background: #fff !important;
+  color: #202020 !important;
+  border-bottom: 1px solid #e0e0e0;
+}
+#deleteConfirmModal .modal-header .btn-close {
+  filter: none;
+}
+
+/* ── Responsive sidebar collapse ─────────────────────────── */
+@media (max-width: 767.98px) {
+  .sidebar {
+    width: 56px !important;
+    min-width: 56px !important;
+  }
+  .sidebar .brand-text,
+  .sidebar .nav-link span,
+  .sidebar small,
+  .sidebar strong {
+    display: none;
+  }
+  .sidebar .nav-link {
+    justify-content: center;
+    padding: .5rem;
+  }
+  .sidebar .nav-link i { margin: 0 !important; }
+  .sidebar #last-refresh { display: none; }
+}
+
+/* ── Print styles ─────────────────────────────────────────── */
+@media print {
+  .sidebar, header.topbar, .btn, .modal { display: none !important; }
+  .card { box-shadow: none !important; border: 1px solid #ccc !important; }
+  body { background: #fff !important; }
+}

@@ -1,12 +1,34 @@
 <?php
+
+declare(strict_types=1);
+
 /**
  * API Router — dispatches JSON API requests.
  */
 
 define('BASE_PATH', dirname(__DIR__));
 
+// ── Autoloader — must be registered before any class reference ────────────
+if (file_exists(BASE_PATH . '/vendor/autoload.php')) {
+    require_once BASE_PATH . '/vendor/autoload.php';
+} else {
+    spl_autoload_register(function (string $class): void {
+        $prefix = 'ICTMonitor\\';
+        $base   = BASE_PATH . '/src/';
+        if (!str_starts_with($class, $prefix)) {
+            return;
+        }
+        $relative = substr($class, strlen($prefix));
+        $file     = $base . str_replace('\\', DIRECTORY_SEPARATOR, $relative) . '.php';
+        if (file_exists($file)) {
+            require $file;
+        }
+    });
+}
+
 use ICTMonitor\Core\Database;
 use ICTMonitor\Core\LdapAuthService;
+use ICTMonitor\Core\LdapDiscovery;
 use ICTMonitor\Core\Security;
 use ICTMonitor\Monitors\NetworkMonitor;
 use ICTMonitor\Monitors\ServerMonitor;
@@ -35,7 +57,8 @@ if (!in_array($action, $publicActions, true) && empty($_SESSION['authenticated']
 }
 
 // ── CSRF guard on state-changing requests ─────────────────────────────────
-$csrfExempt = ['login', 'logout', 'status', 'monitors', 'alerts', 'history', 'run_check', 'run_all'];
+// Read-only actions are exempt; all POST mutations require a valid CSRF token.
+$csrfExempt = ['login', 'status', 'monitors', 'alerts', 'history', 'ad_discover', 'monitor_detail'];
 if ($method === 'POST' && !in_array($action, $csrfExempt, true) && !Security::validateCsrf()) {
     http_response_code(403);
     echo json_encode(['error' => 'Invalid or missing CSRF token']);
@@ -54,6 +77,9 @@ try {
         'update_monitor' => actionUpdateMonitor($db),
         'delete_monitor' => actionDeleteMonitor($db),
         'history'        => actionHistory($db),
+        'monitor_detail' => actionMonitorDetail($db),
+        'ad_discover'    => actionAdDiscover($config, $db),
+        'ad_import'      => actionAdImport($config, $db, $logger),
         'login'          => actionLogin($config, $db, $logger),
         'logout'         => actionLogout(),
         default          => throw new \InvalidArgumentException("Unknown action: {$action}"),
@@ -246,6 +272,43 @@ function actionHistory(Database $db): array
     );
 }
 
+function actionMonitorDetail(Database $db): array
+{
+        $id = (int)($_GET['id'] ?? 0);
+        if (!$id) throw new \InvalidArgumentException('id required');
+
+        $monitor = $db->fetchOne("SELECT * FROM monitors WHERE id = :id", [':id' => $id]);
+        if (!$monitor) throw new \InvalidArgumentException("Monitor {$id} not found");
+
+        // Latest check result
+        $latest = $db->fetchOne(
+            "SELECT status, response_time, message, checked_at
+             FROM check_results WHERE monitor_id = :id ORDER BY checked_at DESC LIMIT 1",
+            [':id' => $id]
+        );
+
+        // Last 20 check results for mini-history
+        $history = $db->fetchAll(
+            "SELECT status, response_time, message, checked_at
+             FROM check_results WHERE monitor_id = :id ORDER BY checked_at DESC LIMIT 20",
+            [':id' => $id]
+        );
+
+        // Recent alerts for this monitor
+        $alerts = $db->fetchAll(
+            "SELECT status, message, created_at, acknowledged
+             FROM alerts WHERE monitor_id = :id ORDER BY created_at DESC LIMIT 5",
+            [':id' => $id]
+        );
+
+        return [
+            'monitor' => $monitor,
+            'latest'  => $latest,
+            'history' => $history,
+            'alerts'  => $alerts,
+        ];
+}
+
 function actionLogin(array $config, Database $db, \ICTMonitor\Core\Logger $logger): array
 {
     $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
@@ -366,6 +429,162 @@ function actionLogout(): array
     session_destroy();
     session_unset();
     return ['success' => true];
+}
+
+// ── AD Discovery ──────────────────────────────────────────────────────────
+
+/**
+ * Discover computer objects from Active Directory.
+ * Marks each as already_monitored=true if a monitor with the same
+ * name (case-insensitive) already exists in the database.
+ */
+function actionAdDiscover(array $config, Database $db): array
+{
+    $discovery = new LdapDiscovery($config);
+
+    if (!$discovery->isConfigured()) {
+        http_response_code(503);
+        return ['error' => 'LDAP is not configured. Set LDAP_HOST, LDAP_BASE_DN, LDAP_SERVICE_USER and LDAP_SERVICE_PASSWORD in .env.'];
+    }
+
+    $searchBase = trim($_GET['base_dn'] ?? '');
+    $limit      = min((int)($_GET['limit'] ?? 2000), 5000);
+
+    $computers = $discovery->discoverComputers($searchBase, $limit);
+
+    // Build a lowercase name → id map of existing monitors for fast lookup
+    $existing = [];
+    foreach ($db->fetchAll('SELECT id, name, type FROM monitors') as $m) {
+        $existing[strtolower($m['name'])] = $m['id'];
+    }
+
+    foreach ($computers as &$c) {
+        $c['already_monitored'] = isset($existing[strtolower($c['name'])]);
+        $c['monitor_id']        = $existing[strtolower($c['name'])] ?? null;
+    }
+    unset($c);
+
+    $stats = [
+        'total'      => count($computers),
+        'servers'    => count(array_filter($computers, fn($c) => $c['type'] === 'server')),
+        'devices'    => count(array_filter($computers, fn($c) => $c['type'] === 'device')),
+        'network'    => count(array_filter($computers, fn($c) => $c['type'] === 'network')),
+        'new'        => count(array_filter($computers, fn($c) => !$c['already_monitored'])),
+        'monitored'  => count(array_filter($computers, fn($c) => $c['already_monitored'])),
+        'disabled'   => count(array_filter($computers, fn($c) => $c['disabled'])),
+    ];
+
+    return ['computers' => $computers, 'stats' => $stats];
+}
+
+/**
+ * Import selected (or all new) computers from AD as monitor records.
+ * POST body: { "names": ["PC01","SERVER01",...] }  — import specific computers
+ *        or: { "import_all_new": true }            — import every undiscovered computer
+ *        or: { "computers": [{...},...] }          — import from a pre-fetched list
+ */
+function actionAdImport(array $config, Database $db, $logger): array
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        throw new \InvalidArgumentException('POST required');
+    }
+
+    $data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+
+    $importAll = !empty($data['import_all_new']);
+    $names     = array_filter(array_map('trim', (array)($data['names'] ?? [])));
+
+    // If a pre-fetched list was sent, use it directly; otherwise re-query AD.
+    $toImport = [];
+
+    if (!empty($data['computers']) && is_array($data['computers'])) {
+        // Client sent full computer records — import them as-is (no extra AD query).
+        $toImport = $data['computers'];
+    } else {
+        $discovery = new LdapDiscovery($config);
+        if (!$discovery->isConfigured()) {
+            http_response_code(503);
+            return ['error' => 'LDAP is not configured.'];
+        }
+        $candidates = $discovery->discoverComputers();
+
+        // Filter candidates to those requested
+        if ($importAll) {
+            // Already-monitored check via DB
+            $existingNames = array_map(
+                'strtolower',
+                array_column($db->fetchAll('SELECT name FROM monitors'), 'name')
+            );
+            $toImport = array_filter(
+                $candidates,
+                fn($c) => !in_array(strtolower($c['name']), $existingNames, true)
+            );
+        } elseif (!empty($names)) {
+            $nameIndex = array_flip(array_map('strtolower', $names));
+            $toImport  = array_filter(
+                $candidates,
+                fn($c) => isset($nameIndex[strtolower($c['name'])])
+            );
+        } else {
+            throw new \InvalidArgumentException('Provide "names", "import_all_new", or "computers".');
+        }
+    }
+
+    $imported = 0;
+    $skipped  = 0;
+
+    foreach ($toImport as $c) {
+        $name   = $c['name'];
+        $type   = $c['type'];
+        $target = $c['target'];
+
+        // Skip disabled AD accounts
+        if ($c['disabled'] ?? false) {
+            $skipped++;
+            continue;
+        }
+
+        // Check for an existing monitor with the same name to avoid duplicates
+        $exists = $db->fetchOne(
+            'SELECT id FROM monitors WHERE name = :name LIMIT 1',
+            [':name' => $name]
+        );
+        if ($exists) {
+            $skipped++;
+            continue;
+        }
+
+        $adMeta = json_encode([
+            'source'     => 'ad_discovery',
+            'os'         => $c['os']          ?? '',
+            'os_version' => $c['os_version']  ?? '',
+            'ou'         => $c['ou']          ?? '',
+            'fqdn'       => $c['fqdn']        ?? '',
+            'last_logon' => $c['last_logon']  ?? null,
+        ], JSON_UNESCAPED_SLASHES);
+
+        $interval = $type === 'device' ? 600 : 300; // workstations polled less often
+
+        $db->execute(
+            "INSERT INTO monitors (name, type, target, config, enabled, check_interval)
+             VALUES (:name, :type, :target, :config, 1, :interval)",
+            [
+                ':name'     => $name,
+                ':type'     => $type,
+                ':target'   => $target,
+                ':config'   => $adMeta,
+                ':interval' => $interval,
+            ]
+        );
+        $imported++;
+        $logger->info('AD import', ['name' => $name, 'type' => $type, 'target' => $target]);
+    }
+
+    return [
+        'imported' => $imported,
+        'skipped'  => $skipped,
+        'total'    => $imported + $skipped,
+    ];
 }
 
 function resolveChecker(string $type, Database $db, $logger): object

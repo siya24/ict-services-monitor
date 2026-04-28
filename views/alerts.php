@@ -8,13 +8,13 @@ $activePage = 'alerts';
 ?>
 <?php include __DIR__ . '/layout/header.php'; ?>
 
-<div class="card bg-dark border-secondary">
-  <div class="card-header border-secondary">
-    <i class="bi bi-bell me-2 text-warning"></i>All Alerts
+<div class="card">
+  <div class="card-header">
+    <i class="bi bi-bell me-2"></i>All Alerts
   </div>
   <div class="card-body p-0">
-    <table class="table table-dark table-hover mb-0" id="alerts-table">
-      <thead class="table-secondary">
+    <table class="table table-hover mb-0" id="alerts-table">
+      <thead>
         <tr>
           <th>Time</th>
           <th>Monitor</th>

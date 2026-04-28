@@ -10,7 +10,7 @@ use PDOException;
  * DatabaseMonitor — tests connectivity to database servers.
  *
  * Supported config keys:
- *   driver:   mysql | pgsql | sqlsrv | sqlite (default: mysql)
+ *   driver:   mysql | pgsql | sqlsrv (default: mysql)
  *   port:     int
  *   dbname:   string
  *   username: string
@@ -22,14 +22,13 @@ class DatabaseMonitor extends BaseMonitor
     protected function check(array $monitor): array
     {
         $config   = json_decode($monitor['config'] ?? '{}', true) ?: [];
-        $target   = trim($monitor['target']); // host or file path for sqlite
+        $target   = trim($monitor['target']);
         $driver   = strtolower($config['driver'] ?? 'mysql');
 
         return match ($driver) {
             'mysql'  => $this->mysqlCheck($target, $config),
             'pgsql'  => $this->pgsqlCheck($target, $config),
             'sqlsrv' => $this->sqlsrvCheck($target, $config),
-            'sqlite' => $this->sqliteCheck($target),
             default  => ['status' => 'unknown', 'message' => "Unsupported driver: {$driver}"],
         };
     }
@@ -83,15 +82,6 @@ class DatabaseMonitor extends BaseMonitor
         }
 
         return $this->pdoConnect($dsn, $user, $pass, "MSSQL {$host}:{$port}");
-    }
-
-    private function sqliteCheck(string $filePath): array
-    {
-        if (!file_exists($filePath)) {
-            return ['status' => 'down', 'message' => "SQLite file not found: {$filePath}"];
-        }
-
-        return $this->pdoConnect("sqlite:{$filePath}", null, null, "SQLite {$filePath}");
     }
 
     private function pdoConnect(string $dsn, ?string $user, ?string $pass, string $label): array

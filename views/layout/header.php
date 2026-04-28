@@ -1,3 +1,11 @@
+<?php
+// Send hardened HTTP security headers before any output
+if (class_exists(\ICTMonitor\Core\Security::class)) {
+    \ICTMonitor\Core\Security::sendHeaders();
+    // Ensure CSRF token is always set for authenticated views
+    \ICTMonitor\Core\Security::csrfToken();
+}
+?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -70,6 +78,11 @@
         </a>
       </li>
       <li class="nav-item">
+        <a href="/views/discovery.php" class="nav-link <?= ($activePage ?? '') === 'discovery' ? 'active' : '' ?>">
+          <i class="bi bi-search me-2"></i> AD Discovery
+        </a>
+      </li>
+      <li class="nav-item">
         <a href="/views/settings.php" class="nav-link <?= ($activePage ?? '') === 'settings' ? 'active' : '' ?>">
           <i class="bi bi-gear me-2"></i> Settings
         </a>
@@ -100,9 +113,12 @@
         <span class="badge" style="background:var(--la-blue)" id="status-indicator">
           <i class="bi bi-circle-fill text-white me-1" style="font-size:.55rem"></i> Live
         </span>
-        <a href="/api/?action=logout" class="btn btn-sm btn-outline-secondary">
+        <a href="/api/?action=logout" class="btn btn-sm btn-outline-secondary d-none" id="logout-link">
           <i class="bi bi-box-arrow-right me-1"></i>Logout
         </a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="logout-btn" aria-label="Logout">
+          <i class="bi bi-box-arrow-right me-1"></i>Logout
+        </button>
       </div>
     </header>
 

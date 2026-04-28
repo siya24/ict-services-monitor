@@ -3,7 +3,8 @@
  * Bootstrap — shared initialization for all API endpoints and views.
  */
 
-define('BASE_PATH', dirname(__DIR__));
+// Allow callers (views, cron, api) to define BASE_PATH themselves before requiring this file
+defined('BASE_PATH') || define('BASE_PATH', __DIR__);
 
 // PSR-4 autoloader (without Composer vendor — fallback manual loader)
 spl_autoload_register(function (string $class): void {
@@ -30,7 +31,7 @@ date_default_timezone_set($config['timezone']);
 use ICTMonitor\Core\Database;
 use ICTMonitor\Core\Logger;
 
-$db     = Database::getInstance($config['db_path']);
+$db     = Database::getInstance($config['db']);
 $logger = new Logger(BASE_PATH . '/storage/logs');
 
 return [$config, $db, $logger];

@@ -163,7 +163,8 @@ final class LdapAuthService
     private function extractUsername(string $identifier): string
     {
         if (str_contains($identifier, '\\')) {
-            return trim((string)end(explode('\\', $identifier)));
+            $parts = explode('\\', $identifier);
+            return trim((string)end($parts));
         }
         if (str_contains($identifier, '@')) {
             return trim((string)explode('@', $identifier, 2)[0]);

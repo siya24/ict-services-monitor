@@ -67,6 +67,63 @@
   </div>
 </div>
 
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteConfirmLabel">
+          <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Confirm Delete
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">Delete monitor <strong id="delete-monitor-name">—</strong>?<br>
+          <small class="text-muted">This action cannot be undone.</small>
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirm-delete-btn">
+          <i class="bi bi-trash me-1"></i>Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Monitor Detail Modal ────────────────────────────────────────────── -->
+<div class="modal fade" id="monitorDetailModal" tabindex="-1" aria-labelledby="monitorDetailLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+
+      <div class="modal-header align-items-start">
+        <div>
+          <h5 class="modal-title mb-1" id="monitorDetailLabel">
+            <span id="detail-type-icon"></span>
+            <span id="detail-name" class="fw-bold"></span>
+          </h5>
+          <div id="detail-badges" class="d-flex gap-2 flex-wrap"></div>
+        </div>
+        <div class="ms-auto d-flex gap-2 align-items-center ps-3">
+          <button class="btn btn-sm btn-outline-info" id="detail-run-btn" title="Run a fresh check now">
+            <i class="bi bi-play-fill me-1"></i>Run Check
+          </button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div><!-- /modal-header -->
+
+      <div class="modal-body" id="detail-body">
+        <div class="text-center py-5">
+          <div class="spinner-border text-primary"></div>
+          <p class="text-muted mt-2 small">Loading…</p>
+        </div>
+      </div><!-- /modal-body -->
+
+    </div>
+  </div>
+</div>
+
 <!-- Toast notification -->
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999">
   <div id="app-toast" class="toast align-items-center text-white border-0" role="alert">

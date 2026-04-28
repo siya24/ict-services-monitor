@@ -4,7 +4,7 @@ A PHP-based dashboard for monitoring organizational ICT services — networks, s
 
 ![PHP](https://img.shields.io/badge/PHP-8.1%2B-blue?logo=php)
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-purple?logo=bootstrap)
-![SQLite](https://img.shields.io/badge/SQLite-3-green?logo=sqlite)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-blue?logo=mysql)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
@@ -15,7 +15,7 @@ A PHP-based dashboard for monitoring organizational ICT services — networks, s
 |---|---|
 | **Network** | ICMP ping, HTTP/HTTPS availability, TCP port checks |
 | **Servers** | Ping, TCP port (SSH/RDP/HTTP), HTTP health endpoints with JSON metrics |
-| **Databases** | MySQL, PostgreSQL, Microsoft SQL Server, SQLite connection tests |
+| **Databases** | MySQL, PostgreSQL, Microsoft SQL Server connection tests |
 | **Antivirus** | Management console availability, REST API status & definition age |
 | **Devices** | Computer/printer network presence via ping, TCP, or ARP |
 | **VPN** | Gateway ping, TCP port (OpenVPN/IPSec/SSL-VPN), management API state |
@@ -34,8 +34,8 @@ A PHP-based dashboard for monitoring organizational ICT services — networks, s
 ## Requirements
 
 - PHP 8.1+
-- Extensions: `pdo_sqlite`, `curl`
-- Optional: `pdo_mysql`, `pdo_pgsql`, `pdo_sqlsrv` for database monitoring
+- Extensions: `pdo_mysql`, `curl`
+- Optional: `pdo_pgsql`, `pdo_sqlsrv` for additional database monitoring
 - Web server: Apache / Nginx / PHP built-in server
 
 ---
@@ -91,7 +91,7 @@ http://localhost/setup.php
 php setup.php
 ```
 
-This creates the SQLite database and seeds demo monitors.
+This creates the MySQL database schema and seeds demo monitors.
 
 ### 4. Start the development server
 
@@ -203,7 +203,7 @@ When adding a monitor via the UI, the **Configuration (JSON)** field accepts the
 }
 ```
 
-Supported drivers: `mysql`, `pgsql`, `sqlsrv`, `sqlite`
+Supported drivers: `mysql`, `pgsql`, `sqlsrv`
 
 ### Antivirus
 
@@ -288,7 +288,7 @@ ict-services-monitor/
 ├── src/
 │   ├── Core/
 │   │   ├── BaseMonitor.php   Abstract base with runCheck() + alerting
-│   │   ├── Database.php      SQLite PDO wrapper (singleton)
+│   │   ├── Database.php      MySQL PDO wrapper (singleton)
 │   │   └── Logger.php        Daily rotating file logger
 │   └── Monitors/
 │       ├── NetworkMonitor.php
@@ -320,7 +320,7 @@ ict-services-monitor/
 │   └── js/app.js
 ├── cron/
 │   └── monitor.php        Scheduled check runner
-└── storage/               SQLite DB + logs (git-ignored)
+└── storage/               Logs (git-ignored)
 ```
 
 ---

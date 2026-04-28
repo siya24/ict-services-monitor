@@ -42,9 +42,19 @@ function typeIcon(type) {
   return `<i class="bi bi-${icons[type] || 'circle'} me-1"></i>`;
 }
 
+function getCsrfToken() {
+  return document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+}
+
 async function apiFetch(action, params = {}, opts = {}) {
   const qs  = new URLSearchParams({ action, ...params }).toString();
   const url = `${API}?${qs}`;
+
+  // Auto-inject CSRF token for all state-changing requests
+  if ((opts.method || 'GET').toUpperCase() !== 'GET') {
+    opts.headers = { 'X-CSRF-Token': getCsrfToken(), ...opts.headers };
+  }
+
   const res = await fetch(url, opts);
   if (res.status === 401) {
     window.location.href = '/views/login.php';
@@ -77,12 +87,13 @@ function initDonutChart() {
       labels: ['Online', 'Offline', 'Warning', 'Unknown'],
       datasets: [{
         data: [0, 0, 0, 0],
-        backgroundColor: ['#198754', '#dc3545', '#ffc107', '#6c757d'],
-        borderWidth: 0,
+        backgroundColor: ['#198754', '#dc3545', '#e08c00', '#6c757d'],
+        borderWidth: 2,
+        borderColor: '#fff',
       }],
     },
     options: {
-      plugins: { legend: { labels: { color: '#adb5bd', font: { size: 12 } } } },
+      plugins: { legend: { labels: { color: '#495057', font: { size: 12 } } } },
       cutout: '70%',
     },
   });
@@ -106,8 +117,8 @@ function initResponseChart() {
       datasets: [{
         label: 'Response Time (ms)',
         data: [],
-        borderColor: '#0d6efd',
-        backgroundColor: 'rgba(13,110,253,.1)',
+        borderColor: '#9d2722',
+        backgroundColor: 'rgba(157,39,34,.08)',
         tension: .3,
         fill: true,
         pointRadius: 3,
@@ -115,10 +126,10 @@ function initResponseChart() {
     },
     options: {
       scales: {
-        x: { ticks: { color: '#adb5bd', maxTicksLimit: 8 }, grid: { color: '#2a2d3a' } },
-        y: { ticks: { color: '#adb5bd' }, grid: { color: '#2a2d3a' }, min: 0 },
+        x: { ticks: { color: '#666', maxTicksLimit: 8 }, grid: { color: '#e5e7eb' } },
+        y: { ticks: { color: '#666' }, grid: { color: '#e5e7eb' }, min: 0 },
       },
-      plugins: { legend: { labels: { color: '#adb5bd' } } },
+      plugins: { legend: { labels: { color: '#495057' } } },
     },
   });
 }
@@ -188,19 +199,19 @@ async function loadDashboard() {
 
 function renderMonitorRow(m) {
   const actions = `
-    <div class="d-flex gap-1">
-      <button class="btn btn-xs btn-outline-info" onclick="runCheck(${m.id})" title="Run Check">
-        <i class="bi bi-play-fill"></i>
+    <div class="d-flex gap-1" onclick="event.stopPropagation()">
+      <button class="btn btn-xs btn-outline-primary" onclick="showMonitorDetail(${m.id})" title="Details" aria-label="View details for ${escHtml(m.name)}">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
       </button>
-      <button class="btn btn-xs btn-outline-secondary" onclick="showHistory(${m.id}, '${escHtml(m.name)}')" title="History">
-        <i class="bi bi-graph-up"></i>
+      <button class="btn btn-xs btn-outline-info" onclick="runCheck(${m.id})" title="Run Check" aria-label="Run check for ${escHtml(m.name)}">
+        <i class="bi bi-play-fill" aria-hidden="true"></i>
       </button>
-      <button class="btn btn-xs btn-outline-danger" onclick="deleteMonitor(${m.id}, '${escHtml(m.name)}')" title="Delete">
-        <i class="bi bi-trash"></i>
+      <button class="btn btn-xs btn-outline-danger" onclick="deleteMonitor(${m.id}, '${escHtml(m.name)}')" title="Delete" aria-label="Delete ${escHtml(m.name)}">
+        <i class="bi bi-trash" aria-hidden="true"></i>
       </button>
     </div>`;
 
-  return `<tr>
+  return `<tr style="cursor:pointer" onclick="showMonitorDetail(${m.id})">
     <td>${pulseDot(m.status)} ${escHtml(m.name)}</td>
     ${window.ACTIVE_PAGE === 'dashboard' ? `<td>${typeIcon(m.type)}${escHtml(m.type)}</td>` : ''}
     <td class="text-muted small font-monospace">${escHtml(m.target)}</td>
@@ -265,18 +276,14 @@ async function runCheck(id) {
   }
 }
 
-async function deleteMonitor(id, name) {
-  if (!confirm(`Delete monitor "${name}"? This cannot be undone.`)) return;
-  const res = await fetch(`${API}?action=delete_monitor`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id }),
-  });
-  const data = await res.json();
-  if (data.deleted) {
-    showToast(`Monitor "${name}" deleted`);
-    loadDashboard();
-  }
+let pendingDeleteId   = null;
+let pendingDeleteName = null;
+
+function deleteMonitor(id, name) {
+  pendingDeleteId   = id;
+  pendingDeleteName = name;
+  document.getElementById('delete-monitor-name').textContent = name;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteConfirmModal')).show();
 }
 
 async function showHistory(monitorId, name) {
@@ -316,6 +323,40 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('chart-monitor-select')?.addEventListener('change', e => {
     loadChartHistory(e.target.value);
   });
+
+  // Delete confirmation modal
+  document.getElementById('confirm-delete-btn')?.addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    const id   = pendingDeleteId;
+    const name = pendingDeleteName;
+    pendingDeleteId = pendingDeleteName = null;
+    bootstrap.Modal.getInstance(document.getElementById('deleteConfirmModal'))?.hide();
+
+    const res = await fetch(`${API}?action=delete_monitor`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+      body: JSON.stringify({ id }),
+    });
+    const data = await res.json();
+    if (data.deleted) {
+      showToast(`Monitor "${name}" deleted`);
+      loadDashboard();
+    } else {
+      showToast(data.error || 'Delete failed', 'danger');
+    }
+  });
+
+  // Logout button (POST with CSRF)
+  document.getElementById('logout-btn')?.addEventListener('click', async () => {
+    await fetch(`${API}?action=logout`, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': getCsrfToken() },
+    });
+    window.location.href = '/views/login.php';
+  });
+
+  // Sidebar refresh button
+  document.getElementById('refresh-btn')?.addEventListener('click', () => loadDashboard());
 
   // Init charts
   initDonutChart();
@@ -364,7 +405,7 @@ async function saveMonitor() {
 
   const res = await fetch(`${API}?action=add_monitor`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
     body: JSON.stringify({ name, type, target, config, check_interval: interval, enabled }),
   });
   const data = await res.json();
@@ -388,4 +429,241 @@ function setText(id, value) {
 
 function escHtml(str) {
   return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Monitor Detail Modal ────────────────────────────────────────────────────
+
+async function showMonitorDetail(id) {
+  // Reset modal
+  document.getElementById('detail-name').textContent    = 'Loading…';
+  document.getElementById('detail-badges').innerHTML    = '';
+  document.getElementById('detail-type-icon').innerHTML = '';
+  document.getElementById('detail-body').innerHTML =
+    '<div class="text-center py-5"><div class="spinner-border text-primary"></div><p class="text-muted mt-2 small">Loading…</p></div>';
+
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('monitorDetailModal'));
+  modal.show();
+
+  const data = await apiFetch('monitor_detail', { id });
+  if (!data || data.error) {
+    document.getElementById('detail-body').innerHTML =
+      `<div class="alert alert-danger m-3">${escHtml(data?.error ?? 'Failed to load details')}</div>`;
+    return;
+  }
+
+  const m       = data.monitor;
+  const latest  = data.latest;
+  const history = data.history ?? [];
+  const alerts  = data.alerts  ?? [];
+
+  document.getElementById('detail-name').textContent    = m.name;
+  document.getElementById('detail-type-icon').innerHTML = typeIcon(m.type);
+  document.getElementById('detail-badges').innerHTML    =
+    `${statusBadge(latest?.status ?? 'unknown')}
+     <span class="badge bg-secondary">${escHtml(m.type)}</span>
+     <span class="badge bg-light text-dark border">${escHtml(m.target)}</span>`;
+
+  // Wire Run Check button in modal header
+  const runBtn = document.getElementById('detail-run-btn');
+  runBtn.onclick = async () => {
+    runBtn.disabled = true;
+    runBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Checking…';
+    const res = await apiFetch('run_check', { id });
+    runBtn.disabled = false;
+    runBtn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Run Check';
+    if (res) {
+      showToast(`${res.status?.toUpperCase()} — ${(res.message ?? '').substring(0, 80)}`);
+      showMonitorDetail(id);
+    }
+  };
+
+  // Parse message as JSON (WMI gives structured JSON, others give plain text)
+  let metrics = null;
+  try { metrics = JSON.parse(latest?.message ?? ''); } catch { /* plain string */ }
+  const isWmi = metrics?.check_type === 'wmi';
+
+  // ── Status banner ─────────────────────────────────────────────────────────
+  let banner = '';
+  const st = latest?.status ?? 'unknown';
+  if (!latest) {
+    banner = `<div class="alert alert-warning d-flex align-items-center gap-2 mb-3">
+      <i class="bi bi-clock-history fs-4"></i>
+      <div><strong>Not yet checked.</strong> This monitor was just added and has not run yet.
+      Click <em>Run Check</em> above for an immediate result.</div></div>`;
+  } else if (st === 'down') {
+    const msg = isWmi ? (metrics.issues?.[0] ?? (metrics.reachable === false ? 'Host unreachable' : 'Down')) : latest.message;
+    banner = `<div class="alert alert-danger d-flex align-items-center gap-2 mb-3">
+      <i class="bi bi-exclamation-octagon-fill fs-4"></i>
+      <div><strong>DOWN</strong> — ${escHtml(msg)}<br>
+      <small class="text-muted">Last checked: ${formatTime(latest.checked_at)}</small></div></div>`;
+  } else if (st === 'warning') {
+    const issueList = (metrics?.issues ?? []).map(i => `<li>${escHtml(i)}</li>`).join('');
+    banner = `<div class="alert alert-warning d-flex align-items-start gap-2 mb-3">
+      <i class="bi bi-exclamation-triangle-fill fs-4 mt-1"></i>
+      <div><strong>WARNING</strong>
+      ${issueList ? `<ul class="mb-0 mt-1 small">${issueList}</ul>` : ' — ' + escHtml(latest.message)}
+      <br><small class="text-muted">Last checked: ${formatTime(latest.checked_at)}</small></div></div>`;
+  } else if (st === 'up') {
+    banner = `<div class="alert alert-success d-flex align-items-center gap-2 mb-3">
+      <i class="bi bi-check-circle-fill fs-4"></i>
+      <div><strong>UP</strong> — ${isWmi ? `Metrics collected from ${escHtml(m.target)}` : escHtml(latest.message)}<br>
+      <small class="text-muted">Response: ${formatMs(latest.response_time)} &nbsp;|&nbsp; ${formatTime(latest.checked_at)}</small></div></div>`;
+  } else {
+    banner = `<div class="alert alert-secondary d-flex align-items-center gap-2 mb-3">
+      <i class="bi bi-question-circle-fill fs-4"></i>
+      <div><strong>UNKNOWN</strong> — No check result recorded yet.
+      <br><small class="text-muted">Target: ${escHtml(m.target)}</small></div></div>`;
+  }
+
+  // ── WMI metric cards ───────────────────────────────────────────────────────
+  const metricsHtml = (isWmi && metrics.reachable !== false) ? buildWmiMetrics(metrics) : '';
+
+  // ── Optimization suggestions ───────────────────────────────────────────────
+  let suggestHtml = '';
+  if ((metrics?.suggestions ?? []).length > 0) {
+    const items = metrics.suggestions.map(s =>
+      `<li class="list-group-item list-group-item-warning py-1 small"><i class="bi bi-lightbulb me-2"></i>${escHtml(s)}</li>`
+    ).join('');
+    suggestHtml = `<div class="mb-3">
+      <h6 class="fw-semibold text-warning"><i class="bi bi-lightbulb-fill me-2"></i>Optimization Suggestions</h6>
+      <ul class="list-group list-group-flush">${items}</ul></div>`;
+  }
+
+  // ── History table ──────────────────────────────────────────────────────────
+  const hRows = history.map(h => {
+    let msg = h.message ?? '—';
+    try {
+      const p = JSON.parse(h.message ?? '');
+      if (p.check_type === 'wmi') {
+        const issues = p.issues ?? [];
+        msg = issues.length ? issues.join('; ') : (p.reachable ? 'WMI OK' : 'Unreachable');
+      }
+    } catch { /* plain text */ }
+    return `<tr>
+      <td class="small text-muted text-nowrap">${formatTime(h.checked_at)}</td>
+      <td>${statusBadge(h.status)}</td>
+      <td class="small">${formatMs(h.response_time)}</td>
+      <td class="small text-muted text-truncate" style="max-width:280px">${escHtml(msg)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" class="text-center text-muted py-2">No history yet.</td></tr>';
+
+  // ── Alerts list ────────────────────────────────────────────────────────────
+  const aItems = alerts.map(a =>
+    `<li class="list-group-item py-1 small d-flex justify-content-between align-items-start">
+       <div>${statusBadge(a.status)} <span class="ms-1">${escHtml(a.message)}</span></div>
+       <span class="text-muted text-nowrap ms-2">${formatTime(a.created_at)}</span>
+     </li>`
+  ).join('');
+
+  document.getElementById('detail-body').innerHTML = `
+    ${banner}
+    ${metricsHtml}
+    ${suggestHtml}
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <h6 class="fw-semibold"><i class="bi bi-clock-history me-2"></i>Recent Checks</h6>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr><th>Time</th><th>Status</th><th>Response</th><th>Message</th></tr>
+            </thead>
+            <tbody>${hRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <h6 class="fw-semibold"><i class="bi bi-bell me-2"></i>Recent Alerts</h6>
+        ${aItems ? `<ul class="list-group list-group-flush">${aItems}</ul>` : '<p class="text-muted small">No recent alerts.</p>'}
+        <hr>
+        <h6 class="fw-semibold"><i class="bi bi-gear me-2"></i>Config</h6>
+        <table class="table table-sm table-borderless mb-0 small">
+          <tr><th class="text-muted fw-normal" style="width:100px">Target</th><td class="font-monospace">${escHtml(m.target)}</td></tr>
+          <tr><th class="text-muted fw-normal">Interval</th><td>${m.check_interval ?? 300}s</td></tr>
+          <tr><th class="text-muted fw-normal">Enabled</th><td>${m.enabled ? '<span class="text-success">Yes</span>' : '<span class="text-muted">No</span>'}</td></tr>
+        </table>
+      </div>
+    </div>`;
+}
+
+// Render WMI metric cards
+function buildWmiMetrics(m) {
+  const cards = [];
+
+  if (m.os_name || m.uptime_days !== undefined) {
+    cards.push(`<div class="col-sm-6 col-xl-3">
+      <div class="card h-100 border-0 shadow-sm"><div class="card-body py-2 px-3">
+        <div class="text-muted small mb-1"><i class="bi bi-windows me-1"></i>System</div>
+        <div class="fw-semibold small text-truncate" title="${escHtml(m.os_name ?? '')}">${escHtml(m.os_name ?? '—')}</div>
+        <div class="text-muted small">Up ${m.uptime_days ?? '?'} day(s)</div>
+        <div class="text-muted small">Boot: ${escHtml(m.last_boot ?? '—')}</div>
+      </div></div></div>`);
+  }
+
+  if (m.cpu_pct !== undefined) {
+    const c = m.cpu_pct >= 90 ? 'danger' : m.cpu_pct >= 70 ? 'warning' : 'success';
+    cards.push(`<div class="col-sm-6 col-xl-3">
+      <div class="card h-100 border-0 shadow-sm"><div class="card-body py-2 px-3">
+        <div class="text-muted small mb-1"><i class="bi bi-cpu me-1"></i>CPU</div>
+        <div class="fw-bold fs-5 text-${c}">${m.cpu_pct}%</div>
+        <div class="progress mt-1" style="height:4px"><div class="progress-bar bg-${c}" style="width:${m.cpu_pct}%"></div></div>
+      </div></div></div>`);
+  }
+
+  if (m.memory_used_pct !== undefined) {
+    const c = m.memory_used_pct >= 90 ? 'danger' : m.memory_used_pct >= 75 ? 'warning' : 'success';
+    cards.push(`<div class="col-sm-6 col-xl-3">
+      <div class="card h-100 border-0 shadow-sm"><div class="card-body py-2 px-3">
+        <div class="text-muted small mb-1"><i class="bi bi-memory me-1"></i>Memory</div>
+        <div class="fw-bold fs-5 text-${c}">${m.memory_used_pct}%</div>
+        <div class="progress mt-1" style="height:4px"><div class="progress-bar bg-${c}" style="width:${m.memory_used_pct}%"></div></div>
+        <div class="text-muted small mt-1">${m.memory_free_gb ?? '?'} GB free / ${m.memory_total_gb ?? '?'} GB</div>
+      </div></div></div>`);
+  }
+
+  const avEnabled = m.av_enabled;
+  if (avEnabled !== undefined || m.av_product || m.av_info) {
+    const avOk   = avEnabled !== false;
+    const rtOk   = m.av_realtime !== false;
+    const sigAge = m.av_signature_age ?? -1;
+    const sigOk  = sigAge < 0 || sigAge <= 7;
+    const c      = (!avOk || !rtOk || !sigOk) ? 'danger' : 'success';
+    const icon   = avOk ? 'shield-check' : 'shield-exclamation';
+    cards.push(`<div class="col-sm-6 col-xl-3">
+      <div class="card h-100 border-0 shadow-sm"><div class="card-body py-2 px-3">
+        <div class="text-muted small mb-1"><i class="bi bi-shield me-1"></i>Antivirus</div>
+        <div class="fw-semibold text-${c}"><i class="bi bi-${icon} me-1"></i>${escHtml(m.av_product ?? 'AV')}</div>
+        <div class="text-muted small">Real-time: ${rtOk ? '<span class="text-success">On</span>' : '<span class="text-danger">Off</span>'}</div>
+        ${sigAge >= 0 ? `<div class="text-muted small">Defs: ${sigAge === 0 ? 'Today' : sigAge + 'd old'}${!sigOk ? ' <span class="text-danger">⚠</span>' : ''}</div>` : ''}
+        ${m.av_info ? `<div class="text-muted small">${escHtml(m.av_info)}</div>` : ''}
+      </div></div></div>`);
+  }
+
+  (m.disks ?? []).forEach(d => {
+    const c = d.used_pct >= 90 ? 'danger' : d.used_pct >= 80 ? 'warning' : 'success';
+    cards.push(`<div class="col-sm-6 col-xl-3">
+      <div class="card h-100 border-0 shadow-sm"><div class="card-body py-2 px-3">
+        <div class="text-muted small mb-1"><i class="bi bi-hdd me-1"></i>Disk ${escHtml(d.drive)}</div>
+        <div class="fw-bold fs-5 text-${c}">${d.used_pct}%</div>
+        <div class="progress mt-1" style="height:4px"><div class="progress-bar bg-${c}" style="width:${d.used_pct}%"></div></div>
+        <div class="text-muted small mt-1">${d.free_gb} GB free / ${d.total_gb} GB</div>
+      </div></div></div>`);
+  });
+
+  const pending = m.pending_updates ?? -1;
+  if (pending >= 0) {
+    const c = pending > 20 ? 'danger' : pending > 5 ? 'warning' : 'success';
+    cards.push(`<div class="col-sm-6 col-xl-3">
+      <div class="card h-100 border-0 shadow-sm"><div class="card-body py-2 px-3">
+        <div class="text-muted small mb-1"><i class="bi bi-arrow-repeat me-1"></i>Updates</div>
+        <div class="fw-bold fs-5 text-${c}">${pending}</div>
+        <div class="text-muted small">pending update${pending !== 1 ? 's' : ''}</div>
+      </div></div></div>`);
+  }
+
+  if (!cards.length) {
+    return m.wmi_error
+      ? `<div class="alert alert-info small mb-3"><i class="bi bi-info-circle me-1"></i>Host reachable but WMI unavailable: ${escHtml(m.wmi_error)}</div>`
+      : '';
+  }
+  return `<div class="row g-2 mb-3">${cards.join('')}</div>`;
 }

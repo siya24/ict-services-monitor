@@ -1,25 +1,30 @@
 <?php
+declare(strict_types=1);
+
 define('BASE_PATH', dirname(__DIR__));
 session_start();
 if (empty($_SESSION['authenticated'])) { header('Location: /views/login.php'); exit; }
 [$config, $db, $logger] = require BASE_PATH . '/bootstrap.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // CSRF validation for all POST requests
+    if (!\ICTMonitor\Core\Security::validateCsrf()) {
+        http_response_code(403);
+        exit('Invalid or missing CSRF token.');
+    }
+
+    $allowedKeys = ['app_name'];
     $key   = trim($_POST['key'] ?? '');
     $value = trim($_POST['value'] ?? '');
-    if ($key) {
-        $db->execute(
-            "INSERT INTO settings (key, value) VALUES (:k, :v)
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [':k' => $key, ':v' => $value]
-        );
+    if ($key && in_array($key, $allowedKeys, true)) {
+        $db->upsert('settings', ['skey' => $key, 'value' => $value], 'skey');
         $saved = true;
     }
 }
 
 $settings = [];
-foreach ($db->fetchAll("SELECT key, value FROM settings") as $row) {
-    $settings[$row['key']] = $row['value'];
+foreach ($db->fetchAll('SELECT skey, value FROM settings') as $row) {
+    $settings[$row['skey']] = $row['value'];
 }
 
 $pageTitle  = 'Settings';
@@ -35,12 +40,13 @@ $activePage = 'settings';
 
 <div class="row g-4">
   <div class="col-lg-6">
-    <div class="card bg-dark border-secondary">
-      <div class="card-header border-secondary">
-        <i class="bi bi-gear me-2 text-primary"></i>Application Settings
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-gear me-2"></i>Application Settings
       </div>
       <div class="card-body">
         <form method="POST">
+          <input type="hidden" name="_csrf" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
           <div class="mb-3">
             <label class="form-label">App Name</label>
             <input type="hidden" name="key" value="app_name">
@@ -54,42 +60,49 @@ $activePage = 'settings';
   </div>
 
   <div class="col-lg-6">
-    <div class="card bg-dark border-secondary">
-      <div class="card-header border-secondary">
-        <i class="bi bi-shield-lock me-2 text-warning"></i>Security
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-shield-lock me-2"></i>Security
       </div>
       <div class="card-body">
         <p class="text-muted small">
           Change the admin password by editing <code>.env</code> and setting
           <code>ADMIN_PASSWORD</code>, then restarting the web server.
         </p>
-        <hr class="border-secondary">
+        <hr>
         <p class="text-muted small mb-0">
-          Current session will expire when browser is closed.
+          Sessions are valid for 8 hours and expire on browser close.
         </p>
       </div>
     </div>
   </div>
 
   <div class="col-12">
-    <div class="card bg-dark border-secondary">
-      <div class="card-header border-secondary">
-        <i class="bi bi-info-circle me-2 text-info"></i>System Info
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-info-circle me-2"></i>System Info
       </div>
       <div class="card-body">
-        <table class="table table-dark table-sm mb-0">
-          <tr><td>PHP Version</td><td><?= phpversion() ?></td></tr>
-          <tr><td>Server OS</td><td><?= PHP_OS_FAMILY ?></td></tr>
-          <tr><td>Timezone</td><td><?= $config['timezone'] ?></td></tr>
-          <tr><td>Database</td><td><?= htmlspecialchars($config['db_path']) ?></td></tr>
-          <tr><td>Check Interval</td><td><?= $config['check_interval'] ?>s</td></tr>
+        <table class="table table-sm mb-0">
+          <tr><td>PHP Version</td><td><?= htmlspecialchars(phpversion()) ?></td></tr>
+          <tr><td>Server OS</td><td><?= htmlspecialchars(PHP_OS_FAMILY) ?></td></tr>
+          <tr><td>Timezone</td><td><?= htmlspecialchars($config['timezone']) ?></td></tr>
+          <tr>
+            <td>Database</td>
+            <td>
+              <?php
+                $dbDriver = strtolower((string)($config['db']['driver'] ?? 'mysql'));
+                $dbDisplay = $dbDriver === 'sqlite'
+                    ? basename((string)($config['db']['path'] ?? 'storage/monitor.db'))
+                    : (string)($config['db']['database'] ?? '');
+                echo htmlspecialchars($dbDisplay);
+              ?>
+            </td>
+          </tr>
+          <tr><td>Check Interval</td><td><?= (int)$config['check_interval'] ?>s</td></tr>
           <tr>
             <td>cURL</td>
             <td><?= function_exists('curl_init') ? '<span class="text-success">Available</span>' : '<span class="text-danger">Missing</span>' ?></td>
-          </tr>
-          <tr>
-            <td>PDO SQLite</td>
-            <td><?= extension_loaded('pdo_sqlite') ? '<span class="text-success">Available</span>' : '<span class="text-danger">Missing</span>' ?></td>
           </tr>
           <tr>
             <td>PDO MySQL</td>

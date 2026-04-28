@@ -25,6 +25,7 @@ class ServerMonitor extends BaseMonitor
         return match ($type) {
             'http'  => $this->httpHealthCheck($target, $config),
             'tcp'   => $this->tcpPortCheck($target, (int)($config['port'] ?? 22)),
+            'wmi'   => $this->wmiCheck($target, $config),
             default => $this->pingCheck($target),
         };
     }

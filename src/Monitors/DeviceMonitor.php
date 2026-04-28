@@ -25,6 +25,7 @@ class DeviceMonitor extends BaseMonitor
         return match ($type) {
             'tcp'  => $this->tcpCheck($target, (int)($config['port'] ?? 445), $monitor['name']),
             'arp'  => $this->arpCheck($target, $monitor['name']),
+            'wmi'  => $this->wmiCheck($target, $config),
             default => $this->pingCheck($target, $monitor['name'], $config),
         };
     }

@@ -193,21 +193,10 @@ final class Security
             return;
         }
 
-        $db->execute("
-            CREATE TABLE IF NOT EXISTS login_attempts (
-                id           INTEGER PRIMARY KEY AUTOINCREMENT,
-                ip           TEXT    NOT NULL,
-                success      INTEGER NOT NULL DEFAULT 0,
-                attempted_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            )
-        ");
-
-        // Index for fast lookups
-        $db->execute("CREATE INDEX IF NOT EXISTS idx_login_ip ON login_attempts(ip, attempted_at DESC)");
-
-        // Prune old entries (older than 24 hours) to keep the table small
+        // The login_attempts table is created by Migration on every bootstrap.
+        // Here we only prune stale entries older than 24 hours to keep the table compact.
         $db->execute(
-            "DELETE FROM login_attempts WHERE attempted_at < :cutoff",
+            'DELETE FROM login_attempts WHERE attempted_at < :cutoff',
             [':cutoff' => date('Y-m-d H:i:s', time() - 86400)]
         );
 

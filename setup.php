@@ -16,8 +16,7 @@ function step(string $msg): void { echo "[✓] {$msg}\n"; }
 function info(string $msg): void { echo "    {$msg}\n"; }
 
 step('Initialising database schema…');
-$db->initSchema();
-step('Schema ready.');
+step('Database schema is managed automatically by Migration::run() on boot.');
 
 // Seed demo monitors if table is empty
 $count = $db->fetchOne("SELECT COUNT(*) as cnt FROM monitors")['cnt'] ?? 0;
